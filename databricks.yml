@@ -1,0 +1,90 @@
+# Databricks Asset Bundle: GB energy markets lakehouse
+# One Azure Databricks workspace hosts both targets, isolated by catalog:
+#   dev  -> catalog energy_dev, deployed as you, schemas prefixed dev_<you>_, schedules paused
+#   prod -> catalog energy, runs as a service principal, scheduled, budget-capped
+#
+#   databricks bundle validate -t dev
+#   databricks bundle deploy   -t dev
+#   databricks bundle run      -t dev energy_daily
+
+bundle:
+  name: energy-markets-lakehouse
+
+include:
+  - resources/*.yml
+
+# Shared by both targets. e.g. https://adb-1234567890123456.7.azuredatabricks.net
+workspace:
+  host: https://adb-7405617375261646.6.azuredatabricks.net # https://adb-REPLACE-ME.azuredatabricks.net
+
+artifacts:
+  energy_lakehouse:
+    type: whl
+    build: python -m build --wheel
+    path: .
+    # Serverless caches environments by wheel path/version; a dynamic version makes
+    # every deploy pick up new code.
+    dynamic_version: true
+
+variables:
+  catalog:
+    description: Unity Catalog catalog that holds raw/bronze/silver/gold
+    default: energy
+  secret_scope:
+    description: Databricks secret scope (Azure Key Vault-backed)
+    default: energy
+  alert_email:
+    description: Where job failure emails go
+  schedule_pause:
+    description: PAUSED in dev so schedules don't spend money while you build
+    default: PAUSED
+  readers_group:
+    description: Account-level group given read-only access to bronze/silver/gold
+    default: energy-readers
+  prod_service_principal:
+    description: Application (client) ID of the service principal prod jobs run as
+    default: 59f7fbbd-d629-4c33-b2f4-40fb76ed7a47
+  warehouse_id:
+    description: SQL warehouse the dashboard runs on (managed in infra/databricks)
+    default: 8ca00bbc2a6f0a9b
+
+targets:
+  dev:
+    mode: development
+    default: true
+    variables:
+      catalog: energy_dev
+
+  # Shared integration-test copy, deployed only by CI from the dev branch, as the CI
+  # service principal (its deployment state lives in that principal's home folder, so
+  # don't deploy this target by hand). Same catalog as dev, but its own prefix
+  # (ci_bronze, "[ci] energy-daily"), so it never touches anyone's dev_<you>_ schemas.
+  # Not mode: development, which insists on a username in the prefix; the presets below
+  # give the same safety (paused schedules, development pipeline) under a fixed name.
+  ci:
+    presets:
+      name_prefix: "[ci] "
+      pipelines_development: true
+      trigger_pause_status: PAUSED
+      jobs_max_concurrent_runs: 1
+      tags:
+        env: ci
+    variables:
+      catalog: energy_dev
+
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+    # Prod jobs and the pipeline run as the service principal, not whoever deployed them,
+    # so they keep working if your user changes and can't touch energy_dev.
+    run_as:
+      service_principal_name: ${var.prod_service_principal}
+    variables:
+      catalog: energy
+      schedule_pause: UNPAUSED
+    permissions:
+      - level: CAN_MANAGE
+        service_principal_name: ${var.prod_service_principal}
+      - level: CAN_VIEW
+        group_name: ${var.readers_group}

@@ -1,0 +1,25 @@
+.databricks/
+dist/
+build/
+*.egg-info/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.venv/
+landing/
+.env
+*.nc
+.coverage
+
+# Model bench snapshots and score cache (python -m research.export)
+research/data/
+
+# Terraform: providers, state, plans and local values (examples are committed)
+infra/**/.terraform/
+infra/**/*.tfstate
+infra/**/*.tfstate.*
+infra/**/*.tfplan
+infra/**/terraform.tfvars
+infra/**/backend.hcl
+# Per-user Claude Code settings (warehouse, profile)
+.claude/settings.local.json
