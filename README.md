@@ -1,6 +1,6 @@
 # GB Energy Markets Lakehouse
 
-[![CI](https://github.com/CodeWithBureh/energy-markets-lakehouse/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CodeWithBureh/energy-markets-lakehouse/actions/workflows/ci.yml)
+[![CI](https://github.com/CodeWithBureh/energy-markets-db-lakehouse/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CodeWithBureh/energy-markets-db-lakehouse/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 A production data platform on Azure Databricks that collects Great Britain's electricity
